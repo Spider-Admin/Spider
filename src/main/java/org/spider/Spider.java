@@ -1,5 +1,5 @@
 /*
-  Copyright 2020 - 2025 Spider-Admin@Z+d9Knmjd3hQeeZU6BOWPpAAxxs
+  Copyright 2020 - 2026 Spider-Admin@Z+d9Knmjd3hQeeZU6BOWPpAAxxs
 
   Licensed under the Apache License, Version 2.0 (the "License");
   you may not use this file except in compliance with the License.
@@ -17,12 +17,15 @@
 package org.spider;
 
 import java.io.IOException;
+import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardOpenOption;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.time.OffsetDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
@@ -672,16 +675,28 @@ public class Spider implements AutoCloseable {
 		resetHighlight(extractIDs(rawIDs));
 	}
 
-	public static String getExportFilename() {
-		return String.format("%s.sql", Settings.getInstance().getString(Settings.INDEX_NAME));
+	public static String getExportFilename(String date) {
+		return String.format("%s-%s.sql", Settings.getInstance().getString(Settings.INDEX_NAME), date);
 	}
 
 	public void exportDatabase() throws SQLException, IOException {
-		String filename = getExportFilename();
+		String filename = getExportFilename(OffsetDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd")));
 		log.info("Export database to {}", filename);
 		Files.deleteIfExists(Paths.get(filename));
 		Files.writeString(Paths.get(filename), Export.dumpDatabase(connection), settings.getCharset(),
 				StandardOpenOption.CREATE_NEW);
+	}
+
+	public void deleteDatabaseExports() throws IOException {
+		log.info("Delete database exports");
+		try (DirectoryStream<Path> entries = Files.newDirectoryStream(settings.getAppHome(), getExportFilename("*"))) {
+			for (Path entry : entries) {
+				if (Files.isRegularFile(entry)) {
+					log.info("Delete database export {}", entry.toAbsolutePath());
+					Files.delete(entry);
+				}
+			}
+		}
 	}
 
 	@Override

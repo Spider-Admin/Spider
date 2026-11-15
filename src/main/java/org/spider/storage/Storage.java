@@ -1,5 +1,5 @@
 /*
-  Copyright 2020 - 2025 Spider-Admin@Z+d9Knmjd3hQeeZU6BOWPpAAxxs
+  Copyright 2020 - 2026 Spider-Admin@Z+d9Knmjd3hQeeZU6BOWPpAAxxs
 
   Licensed under the Apache License, Version 2.0 (the "License");
   you may not use this file except in compliance with the License.
@@ -20,6 +20,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Types;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Iterator;
@@ -29,6 +30,7 @@ import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.spider.Settings;
+import org.spider.TaskManager;
 import org.spider.data.Freesite;
 import org.spider.data.Key;
 import org.spider.data.Path;
@@ -57,6 +59,8 @@ public class Storage implements AutoCloseable {
 	private static final LinkedHashMap<String, String> VIEWS_V4;
 
 	private static final String TABLE_COPY_V3_TO_V4;
+
+	private static final String ADD_TASK_LIST_V6;
 
 	private static final String INSERT_TASK_LIST;
 
@@ -174,6 +178,8 @@ public class Storage implements AutoCloseable {
 				"CREATE VIEW IF NOT EXISTS `MissingCategoryOffline` AS SELECT `ID`, 'http://%s:%d/' || `Key` || `Edition` || '/' AS 'Link', `Title`, `Category` FROM `Freesite` WHERE `Category` = '' AND `Online` = 0 ORDER BY `Crawled` DESC",
 				settings.getString(Settings.HYPHANET_HOST), settings.getInteger(Settings.HYPHANET_PORT_FPROXY)));
 
+		ADD_TASK_LIST_V6 = "INSERT INTO `TaskList` (`Name`, `Enabled`, `Order`, `WaitSeconds`) VALUES (?, ?, ?, ?)";
+
 		Integer waitTime = settings.getInteger(Settings.UPDATE_WAIT_TIME);
 		INSERT_TASK_LIST = String
 				.format("INSERT OR REPLACE INTO `TaskList` (`ID`, `Name`, `Enabled`, `Order`, `WaitSeconds`) VALUES "
@@ -182,7 +188,8 @@ public class Storage implements AutoCloseable {
 						+ "(6, 'reset-all-offline', 0, 6, NULL)," + "(7, 'crawl', 0, 7, NULL),"
 						+ "(8, 'add-freesite-from-fms', 1, 8, NULL)," + "(9, 'add-freesite-from-frost', 1, 9, NULL),"
 						+ "(10, 'crawl', 1, 10, NULL)," + "(11, 'update-online', 1, 11, %d),"
-						+ "(12, 'crawl', 1, 12, NULL)," + "(13, 'export-database', 1, 13, NULL)", waitTime, waitTime);
+						+ "(12, 'crawl', 1, 12, NULL)," + "(13, 'export-database', 1, 13, NULL),"
+						+ "(14, 'delete-database-exports', 1, 0, NULL)", waitTime, waitTime);
 
 		TABLES = new LinkedHashMap<>();
 		TABLES.put("DatabaseVersion", TABLES_V2.get("DatabaseVersion"));
@@ -241,7 +248,8 @@ public class Storage implements AutoCloseable {
 	// 1.2 = 3
 	// 1.3 = 4
 	// 1.4 = 5
-	private static final int latestDatabaseVersion = 5;
+	// 1.5 = 6
+	private static final int latestDatabaseVersion = 6;
 
 	public Storage(Connection connection) throws SQLException {
 
@@ -268,6 +276,7 @@ public class Storage implements AutoCloseable {
 		case 2:
 		case 3:
 		case 4:
+		case 5:
 			while (getDatabaseVersion() < latestDatabaseVersion) {
 				Integer nextVersion = getDatabaseVersion() + 1;
 				updateDatebase(nextVersion);
@@ -375,6 +384,13 @@ public class Storage implements AutoCloseable {
 				updateFreesite(key, author, title, keywords, description, language, isFMS, isSone, hasActiveLink,
 						isOnline, isOnlineOld, isObsolete, ignoreResetOffline, crawled, comment, category);
 			}
+		} else if (version == 6) {
+			PreparedStatement statement = connection.prepareStatement(ADD_TASK_LIST_V6);
+			statement.setString(1, TaskManager.TaskType.DELETE_DATABASE_EXPORTS.toString());
+			Database.setBoolean(statement, 2, true);
+			Database.setInteger(statement, 3, 0);
+			statement.setNull(4, Types.INTEGER);
+			statement.executeUpdate();
 		}
 	}
 

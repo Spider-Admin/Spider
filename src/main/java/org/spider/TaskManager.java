@@ -1,5 +1,5 @@
 /*
-  Copyright 2023 - 2025 Spider-Admin@Z+d9Knmjd3hQeeZU6BOWPpAAxxs
+  Copyright 2023 - 2026 Spider-Admin@Z+d9Knmjd3hQeeZU6BOWPpAAxxs
 
   Licensed under the Apache License, Version 2.0 (the "License");
   you may not use this file except in compliance with the License.
@@ -59,13 +59,14 @@ public class TaskManager implements AutoCloseable {
 	private Connection connection;
 	private Storage storage;
 
-	private enum TaskType {
+	public static enum TaskType {
 		INIT("init"), ADD_FREESITE("add-freesite"), ADD_FREESITE_FROM_FILE("add-freesite-from-file"),
 		ADD_FREESITE_FROM_FMS("add-freesite-from-fms"), ADD_FREESITE_FROM_FROST("add-freesite-from-frost"),
 		RESET_ALL_OFFLINE("reset-all-offline"), RESET_OFFLINE("reset-offline"), UPDATE("update"), UPDATE_0("update-0"),
 		UPDATE_ONLINE("update-online"), UPDATE_OFFLINE("update-offline"), CRAWL("crawl"), OUTPUT_TEST("output-test"),
 		OUTPUT_RELEASE("output-release"), HELP("help"), RESET_ALL_HIGHLIGHT("reset-all-highlight"),
-		RESET_HIGHLIGHT("reset-highlight"), EXPORT_DATABASE("export-database"), RUN_TASK_LIST("run-task-list"),
+		RESET_HIGHLIGHT("reset-highlight"), EXPORT_DATABASE("export-database"),
+		DELETE_DATABASE_EXPORTS("delete-database-exports"), RUN_TASK_LIST("run-task-list"),
 		RESET_TASK_LIST("reset-task-list"), SHOW_TASK_LIST("show-task-list");
 
 		private String name;
@@ -115,6 +116,7 @@ public class TaskManager implements AutoCloseable {
 		case RESET_ALL_HIGHLIGHT:
 		case RESET_HIGHLIGHT:
 		case EXPORT_DATABASE:
+		case DELETE_DATABASE_EXPORTS:
 			try (Connection connection = Database.getConnection(); Spider spider = new Spider(connection);) {
 				if (taskType == TaskType.INIT) {
 					spider.init();
@@ -132,6 +134,8 @@ public class TaskManager implements AutoCloseable {
 					spider.resetCertainHighlight(extra);
 				} else if (taskType == TaskType.EXPORT_DATABASE) {
 					spider.exportDatabase();
+				} else if (taskType == TaskType.DELETE_DATABASE_EXPORTS) {
+					spider.deleteDatabaseExports();
 				}
 				connection.commit();
 			}
@@ -322,7 +326,8 @@ public class TaskManager implements AutoCloseable {
 					"Resets the highlight-flag of freesites with the given IDs. The IDs can be seen in the test-output. Call this after releasing an edition."));
 			helpPage.add("");
 			helpPage.add(String.format(HELP_FORMAT, TaskType.EXPORT_DATABASE,
-					String.format("Exports the database as sql-dump to %s.", Spider.getExportFilename())));
+					String.format("Exports the database as SQL dump to %s.", Spider.getExportFilename("YYYY-MM-DD"))));
+			helpPage.add(String.format(HELP_FORMAT, TaskType.DELETE_DATABASE_EXPORTS, "Deletes exported SQL dump."));
 			helpPage.add(StringUtils.leftPad("", HELP_WIDTH, "-"));
 			helpPage.add("");
 			System.out.println(helpPage);
