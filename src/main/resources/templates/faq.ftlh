@@ -40,30 +40,7 @@
 		</ul>
 
 		<h3>How can I contact you?</h3>
-		<dl>
-			<dt>Author:</dt>
-			<dd>${author}</dd>
-<#if freemail?has_content>
-			<dt>Freemail:</dt>
-			<dd>${freemail}</dd>
-</#if>
-<#if frost?has_content>
-			<dt>Frost:</dt>
-			<dd>${frost}</dd>
-</#if>
-<#if fmsPublicKey?has_content>
-			<dt><abbr title="Freenet Message System">FMS</abbr>:</dt>
-	<#if fmsFreesite??>
-			<dd><a href="<@format.key freesite=fmsFreesite/>" title="Public Key: ${fmsPublicKey}">${author}</a></dd>
-	<#else>
-			<dd><span title="Public Key: ${fmsPublicKey}">${author}</span></dd>
-	</#if>
-</#if>
-<#if sone?has_content>
-			<dt>Sone:</dt>
-			<dd><a href="${keyPrefix}/Sone/viewSone.html?sone=${sone}">${author}</a></dd>
-</#if>
-		</dl>
+		<@include.contact/>
 
 		<h3>How can I bookmark this index?</h3>
 		<p>
