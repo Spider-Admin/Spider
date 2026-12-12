@@ -34,6 +34,7 @@ import org.spider.importer.FMSImporter;
 import org.spider.importer.FrostImporter;
 import org.spider.network.Freenet;
 import org.spider.network.USKListener;
+import org.spider.output.OutputIndex;
 import org.spider.storage.Database;
 import org.spider.storage.Storage;
 import org.xml.sax.SAXException;
@@ -154,7 +155,8 @@ public class TaskManager implements AutoCloseable {
 			break;
 		case OUTPUT_RELEASE:
 		case OUTPUT_TEST:
-			try (Connection connection = Database.getConnection(true); Output output = new Output(connection);) {
+			try (Connection connection = Database.getConnection(true);
+					OutputIndex output = new OutputIndex(connection);) {
 				if (taskType == TaskType.OUTPUT_TEST) {
 					output.writeFreesiteIndex(false);
 				} else if (taskType == TaskType.OUTPUT_RELEASE) {

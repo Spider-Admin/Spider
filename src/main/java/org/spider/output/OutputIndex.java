@@ -14,7 +14,7 @@
   limitations under the License.
 */
 
-package org.spider;
+package org.spider.output;
 
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -35,6 +35,7 @@ import java.util.TimeZone;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.spider.Settings;
 import org.spider.data.Freesite;
 import org.spider.data.Key;
 import org.spider.storage.Storage;
@@ -47,9 +48,9 @@ import freemarker.template.TemplateException;
 import freemarker.template.TemplateExceptionHandler;
 import freemarker.template.utility.StandardCompress;
 
-public class Output implements AutoCloseable {
+public class OutputIndex implements AutoCloseable {
 
-	private static final Logger log = LoggerFactory.getLogger(Output.class);
+	private static final Logger log = LoggerFactory.getLogger(OutputIndex.class);
 
 	private enum Page {
 		ONLINE, ONLINE_IMG, FMS, FMS_IMG, GIT, SONE, OFFLINE, FAQ
@@ -105,7 +106,7 @@ public class Output implements AutoCloseable {
 		templateNames.put(Page.FAQ, "faq.ftlh");
 	}
 
-	public Output(Connection connection) throws SQLException {
+	public OutputIndex(Connection connection) throws SQLException {
 		this.storage = new Storage(connection);
 		this.settings = Settings.getInstance();
 
@@ -116,7 +117,7 @@ public class Output implements AutoCloseable {
 		templateConfig.setDateFormat("yyyy-MM-dd");
 		templateConfig.setNumberFormat("0");
 		templateConfig.setTimeZone(TimeZone.getTimeZone("UTC"));
-		templateConfig.setClassForTemplateLoading(Output.class, "/templates");
+		templateConfig.setClassForTemplateLoading(OutputIndex.class, "/templates");
 		templateConfig.addAutoImport("format", "/macros/format.ftlh");
 		templateConfig.addAutoImport("include", "/macros/include.ftlh");
 
