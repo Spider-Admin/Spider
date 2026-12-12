@@ -61,6 +61,7 @@ public class Storage implements AutoCloseable {
 	private static final String TABLE_COPY_V3_TO_V4;
 
 	private static final String ADD_TASK_LIST_V6;
+	private static final String CREATE_DATABASE_DUMP_V7;
 
 	private static final String INSERT_TASK_LIST;
 
@@ -71,6 +72,7 @@ public class Storage implements AutoCloseable {
 
 	private static final String SELECT_DATABASE_VERSION_SQL = "SELECT `Version` FROM `DatabaseVersion` WHERE `ID` = 1";
 	private static final String SET_DATABASE_VERSION_SQL = "INSERT OR REPLACE INTO `DatabaseVersion` (`ID`, `Version`) VALUES (1, ?)";
+	private static final String GET_ALL_DATABASE_DUMP_SQL = "SELECT `Key` FROM `DatabaseDump`";
 
 	private static final String INSERT_FREESITE_SQL = "INSERT INTO `Freesite` (`Key`, `Edition`, `EditionHint`, `Added`, `IgnoreResetOffline`, `CrawlOnlyIndex`, `Category`) VALUES (?, ?, ?, ?, ?, ?, ?)";
 	private static final String UPDATE_FREESITE_SQL = "UPDATE `Freesite` SET `Author` = ?, `Title` = ?, `Keywords` = ?, `Description` = ?, `Language` = ?, `FMS` = ?, `Sone` = ?, `ActiveLink` = ?, `Online` = ?, `OnlineOld` = ?, `Obsolete` = ?, `IgnoreResetOffline` = ?, `Crawled` = ?, `Comment` = ?, `Category` = ? WHERE `Key` = ?";
@@ -180,6 +182,8 @@ public class Storage implements AutoCloseable {
 
 		ADD_TASK_LIST_V6 = "INSERT INTO `TaskList` (`Name`, `Enabled`, `Order`, `WaitSeconds`) VALUES (?, ?, ?, ?)";
 
+		CREATE_DATABASE_DUMP_V7 = "CREATE TABLE IF NOT EXISTS `DatabaseDump` (`ID` INTEGER CONSTRAINT `PK_DatabaseDump` PRIMARY KEY AUTOINCREMENT NOT NULL, `Key` VARCHAR(1024) CONSTRAINT `UQ_DatabaseDump_Key` UNIQUE NOT NULL)";
+
 		Integer waitTime = settings.getInteger(Settings.UPDATE_WAIT_TIME);
 		INSERT_TASK_LIST = String
 				.format("INSERT OR REPLACE INTO `TaskList` (`ID`, `Name`, `Enabled`, `Order`, `WaitSeconds`) VALUES "
@@ -199,6 +203,7 @@ public class Storage implements AutoCloseable {
 		TABLES.put("InvalidEdition", CREATE_INVALID_EDITION_V3);
 		TABLES.put("TaskList", TABLES_V4.get("TaskList"));
 		TABLES.put("TaskState", TABLES_V4.get("TaskState"));
+		TABLES.put("DatabaseDump", CREATE_DATABASE_DUMP_V7);
 
 		VIEWS = new LinkedHashMap<>();
 		VIEWS.put("NextURL", VIEWS_V2.get("NextURL"));
@@ -210,6 +215,7 @@ public class Storage implements AutoCloseable {
 
 	private PreparedStatement getDatabaseVersion;
 	private PreparedStatement setDatabaseVersion;
+	private PreparedStatement getAllDatabaseDump;
 	private PreparedStatement insertFreesite;
 	private PreparedStatement updateFreesite;
 	private PreparedStatement updateFreesiteEdition;
@@ -241,15 +247,7 @@ public class Storage implements AutoCloseable {
 
 	private Connection connection;
 
-	// Version
-	// Spider = Database
-	// 1.0 = 1
-	// 1.1 = 2
-	// 1.2 = 3
-	// 1.3 = 4
-	// 1.4 = 5
-	// 1.5 = 6
-	private static final int latestDatabaseVersion = 6;
+	private static final int latestDatabaseVersion = 7;
 
 	public Storage(Connection connection) throws SQLException {
 
@@ -277,6 +275,7 @@ public class Storage implements AutoCloseable {
 		case 3:
 		case 4:
 		case 5:
+		case 6:
 			while (getDatabaseVersion() < latestDatabaseVersion) {
 				Integer nextVersion = getDatabaseVersion() + 1;
 				updateDatebase(nextVersion);
@@ -391,6 +390,8 @@ public class Storage implements AutoCloseable {
 			Database.setInteger(statement, 3, 0);
 			statement.setNull(4, Types.INTEGER);
 			statement.executeUpdate();
+		} else if (version == 7) {
+			Database.execute(connection, CREATE_DATABASE_DUMP_V7);
 		}
 	}
 
@@ -550,6 +551,17 @@ public class Storage implements AutoCloseable {
 					freesite.setOutNetwork(getOutNetwork(key));
 				}
 				result.add(freesite);
+			}
+		}
+		return result;
+	}
+
+	public ArrayList<String> getAllDatabaseDumps() throws SQLException {
+		ArrayList<String> result = new ArrayList<>();
+		getAllDatabaseDump = Database.prepareStatement(connection, getAllDatabaseDump, GET_ALL_DATABASE_DUMP_SQL);
+		try (ResultSet resultSet = getAllDatabaseDump.executeQuery()) {
+			while (resultSet.next()) {
+				result.add(resultSet.getString("Key"));
 			}
 		}
 		return result;
@@ -817,6 +829,7 @@ public class Storage implements AutoCloseable {
 	public void close() throws SQLException {
 		Database.closeStatement(getDatabaseVersion);
 		Database.closeStatement(setDatabaseVersion);
+		Database.closeStatement(getAllDatabaseDump);
 		Database.closeStatement(insertFreesite);
 		Database.closeStatement(updateFreesite);
 		Database.closeStatement(updateFreesiteEdition);

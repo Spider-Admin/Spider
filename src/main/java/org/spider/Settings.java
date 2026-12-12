@@ -79,6 +79,10 @@ public class Settings {
 	public static final String FAQ_PUBLISH_KEY = "faq.publish.key";
 	public static final String FAQ_JSITE_KEY = "faq.jsite.key";
 
+	public static final String OUTPUT_SPIDER_KEY = "output.spider.key";
+	public static final String OUTPUT_SFW_SPIDER_KEY = "output.sfw-spider.key";
+	public static final String OUTPUT_CLEAN_SPIDER_KEY = "output.clean-spider.key";
+
 	public static final String FAKE_KEY_MAX_DIFF = "fake.key.max.diff";
 
 	public static final String ERROR_MAX_COUNT = "error.max.count";

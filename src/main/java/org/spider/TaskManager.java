@@ -34,6 +34,7 @@ import org.spider.importer.FMSImporter;
 import org.spider.importer.FrostImporter;
 import org.spider.network.Freenet;
 import org.spider.network.USKListener;
+import org.spider.output.OutputDatabase;
 import org.spider.output.OutputIndex;
 import org.spider.storage.Database;
 import org.spider.storage.Storage;
@@ -65,7 +66,8 @@ public class TaskManager implements AutoCloseable {
 		ADD_FREESITE_FROM_FMS("add-freesite-from-fms"), ADD_FREESITE_FROM_FROST("add-freesite-from-frost"),
 		RESET_ALL_OFFLINE("reset-all-offline"), RESET_OFFLINE("reset-offline"), UPDATE("update"), UPDATE_0("update-0"),
 		UPDATE_ONLINE("update-online"), UPDATE_OFFLINE("update-offline"), CRAWL("crawl"), OUTPUT_TEST("output-test"),
-		OUTPUT_RELEASE("output-release"), HELP("help"), RESET_ALL_HIGHLIGHT("reset-all-highlight"),
+		OUTPUT_RELEASE("output-release"), OUTPUT_DATABASE_TEST("output-database-test"),
+		OUTPUT_DATABASE_RELEASE("output-database-release"), HELP("help"), RESET_ALL_HIGHLIGHT("reset-all-highlight"),
 		RESET_HIGHLIGHT("reset-highlight"), EXPORT_DATABASE("export-database"),
 		DELETE_DATABASE_EXPORTS("delete-database-exports"), RUN_TASK_LIST("run-task-list"),
 		RESET_TASK_LIST("reset-task-list"), SHOW_TASK_LIST("show-task-list");
@@ -160,6 +162,18 @@ public class TaskManager implements AutoCloseable {
 				if (taskType == TaskType.OUTPUT_TEST) {
 					output.writeFreesite(false);
 				} else if (taskType == TaskType.OUTPUT_RELEASE) {
+					output.writeFreesite(true);
+				}
+				connection.rollback();
+			}
+			break;
+		case OUTPUT_DATABASE_RELEASE:
+		case OUTPUT_DATABASE_TEST:
+			try (Connection connection = Database.getConnection(true);
+					OutputDatabase output = new OutputDatabase(connection);) {
+				if (taskType == TaskType.OUTPUT_DATABASE_TEST) {
+					output.writeFreesite(false);
+				} else if (taskType == TaskType.OUTPUT_DATABASE_RELEASE) {
 					output.writeFreesite(true);
 				}
 				connection.rollback();
@@ -318,9 +332,13 @@ public class TaskManager implements AutoCloseable {
 			helpPage.add(String.format(HELP_FORMAT, TaskType.CRAWL, "Crawls freesites."));
 			helpPage.add("");
 			helpPage.add(String.format(HELP_FORMAT, TaskType.OUTPUT_TEST,
-					"Generated the test-output. It contains the IDs of all freesites and clickable absolute links."));
+					"Generates the test-output for the index. It contains the IDs of all freesites and clickable absolute links."));
 			helpPage.add(String.format(HELP_FORMAT, TaskType.OUTPUT_RELEASE,
-					"Generates the release-output. This version is meant to published in Freenet."));
+					"Generates the release-output for the index. This version is meant to published in Hyphanet."));
+			helpPage.add(String.format(HELP_FORMAT, TaskType.OUTPUT_DATABASE_TEST,
+					"Generates the test-output for the database-dumps. It contains clickable absolute links."));
+			helpPage.add(String.format(HELP_FORMAT, TaskType.OUTPUT_DATABASE_RELEASE,
+					"Generates the release-output the database-dumps. This version is meant to published in Hyphanet."));
 			helpPage.add("");
 			helpPage.add(String.format(HELP_FORMAT, TaskType.RESET_ALL_HIGHLIGHT,
 					"Resets the highlight-flag of all freesites. Call this after releasing an edition."));

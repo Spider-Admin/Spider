@@ -60,6 +60,8 @@ public class Spider implements AutoCloseable {
 	private static final Pattern addKeyPattern = Pattern.compile("(USK@[A-Z\\d-~,]*?\\/[^ \r\n]*?\\/-?\\d+)",
 			Pattern.CASE_INSENSITIVE);
 
+	public static DateTimeFormatter EXPORT_DATE_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd");
+
 	private static final String ACTIVE_LINK_FILE = "activelink.png";
 	private static final String SONE_FILE = "sone.xml";
 
@@ -680,7 +682,7 @@ public class Spider implements AutoCloseable {
 	}
 
 	public void exportDatabase() throws SQLException, IOException {
-		String filename = getExportFilename(OffsetDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd")));
+		String filename = getExportFilename(OffsetDateTime.now().format(EXPORT_DATE_FORMATTER));
 		log.info("Export database to {}", filename);
 		Files.deleteIfExists(Paths.get(filename));
 		Files.writeString(Paths.get(filename), Export.dumpDatabase(connection), settings.getCharset(),
