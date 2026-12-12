@@ -158,9 +158,9 @@ public class TaskManager implements AutoCloseable {
 			try (Connection connection = Database.getConnection(true);
 					OutputIndex output = new OutputIndex(connection);) {
 				if (taskType == TaskType.OUTPUT_TEST) {
-					output.writeFreesiteIndex(false);
+					output.writeFreesite(false);
 				} else if (taskType == TaskType.OUTPUT_RELEASE) {
-					output.writeFreesiteIndex(true);
+					output.writeFreesite(true);
 				}
 				connection.rollback();
 			}

@@ -16,13 +16,7 @@
 
 package org.spider.output;
 
-import java.io.FileOutputStream;
 import java.io.IOException;
-import java.io.OutputStreamWriter;
-import java.io.Writer;
-import java.nio.file.Files;
-import java.nio.file.Paths;
-import java.nio.file.StandardCopyOption;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.ArrayList;
@@ -30,25 +24,16 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
-import java.util.Locale;
-import java.util.TimeZone;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.spider.Settings;
 import org.spider.data.Freesite;
 import org.spider.data.Key;
-import org.spider.storage.Storage;
-import org.spider.utility.DateUtility;
 
-import freemarker.core.Environment;
-import freemarker.template.Configuration;
-import freemarker.template.Template;
 import freemarker.template.TemplateException;
-import freemarker.template.TemplateExceptionHandler;
-import freemarker.template.utility.StandardCompress;
 
-public class OutputIndex implements AutoCloseable {
+public class OutputIndex extends OutputBase {
 
 	private static final Logger log = LoggerFactory.getLogger(OutputIndex.class);
 
@@ -58,23 +43,11 @@ public class OutputIndex implements AutoCloseable {
 
 	private static final String GIT_CATEGORY = "Git-Repository-Using-Dgof";
 
-	private Settings settings;
-
-	private Configuration templateConfig;
-	private HashMap<String, Object> params;
-
-	private Storage storage;
-
-	private String outputPath;
-
-	private static StandardCompress outputCompress;
 	private static HashMap<Page, String> filenames;
 	private static HashMap<Page, String> titles;
 	private static HashMap<Page, String> templateNames;
 
 	static {
-		outputCompress = StandardCompress.INSTANCE;
-
 		filenames = new HashMap<>();
 		filenames.put(Page.ONLINE, "index.htm");
 		filenames.put(Page.ONLINE_IMG, "index-img.htm");
@@ -107,24 +80,9 @@ public class OutputIndex implements AutoCloseable {
 	}
 
 	public OutputIndex(Connection connection) throws SQLException {
-		this.storage = new Storage(connection);
-		this.settings = Settings.getInstance();
+		super(connection);
 
-		templateConfig = new Configuration(Configuration.VERSION_2_3_35);
-		templateConfig.setDefaultEncoding(settings.getCharset().name());
-		templateConfig.setLocale(Locale.US);
-		templateConfig.setDateTimeFormat("yyyy-MM-dd HH:mm:ss");
-		templateConfig.setDateFormat("yyyy-MM-dd");
-		templateConfig.setNumberFormat("0");
-		templateConfig.setTimeZone(TimeZone.getTimeZone("UTC"));
-		templateConfig.setClassForTemplateLoading(OutputIndex.class, "/templates");
-		templateConfig.addAutoImport("format", "/macros/format.ftlh");
-		templateConfig.addAutoImport("include", "/macros/include.ftlh");
-
-		Freesite selfFreesite = storage.getFreesite(new Key(settings.getString(Settings.INDEX_KEY)), false);
-		selfFreesite.setEdition(selfFreesite.getEditionWithHint() + 1);
 		Freesite selfSourceFreesite = storage.getFreesite(new Key(settings.getString(Settings.INDEX_SOURCE_KEY)));
-		Freesite fmsFreesite = storage.getFreesite(new Key(settings.getString(Settings.CONTACT_FMS_FREESITE)));
 		Freesite publishFreesite = storage.getFreesite(new Key(settings.getString(Settings.FAQ_PUBLISH_KEY)), false);
 		Freesite jsiteFreesite = storage.getFreesite(new Key(settings.getString(Settings.FAQ_JSITE_KEY)), false);
 
@@ -140,18 +98,6 @@ public class OutputIndex implements AutoCloseable {
 			databaseFreesite = storage.getFreesite(databaseKey);
 		}
 
-		params = new HashMap<>();
-		params.put("metaAuthor", settings.getString(Settings.META_AUTHOR));
-		params.put("metaDescription", settings.getString(Settings.META_DESCRIPTION));
-		params.put("metaKeywords", settings.getString(Settings.META_KEYWORDS));
-		params.put("author", settings.getString(Settings.CONTACT_AUTHOR));
-		params.put("freemail", settings.getString(Settings.CONTACT_FREEMAIL));
-		params.put("frost", settings.getString(Settings.CONTACT_FROST));
-		params.put("fmsPublicKey", settings.getString(Settings.CONTACT_FMS_PUBLIC_KEY));
-		params.put("fmsFreesite", fmsFreesite);
-		params.put("sone", settings.getString(Settings.CONTACT_SONE));
-		params.put("selfName", settings.getString(Settings.INDEX_NAME));
-		params.put("selfFreesite", selfFreesite);
 		params.put("selfSourceFreesite", selfSourceFreesite);
 		params.put("selfDatabaseKey", databaseKeyRaw);
 		params.put("selfDatabaseFreesite", databaseFreesite);
@@ -160,16 +106,6 @@ public class OutputIndex implements AutoCloseable {
 		params.put("jsiteFreesite", jsiteFreesite);
 		params.put("hiddenCategories", hiddenCategories);
 		params.put("warningCategories", warningCategories);
-	}
-
-	public void setMode(Boolean isRelease) {
-		if (isRelease) {
-			templateConfig.setTemplateExceptionHandler(TemplateExceptionHandler.RETHROW_HANDLER);
-			outputPath = settings.getString(Settings.OUTPUT_PATH_RELEASE);
-		} else {
-			templateConfig.setTemplateExceptionHandler(TemplateExceptionHandler.HTML_DEBUG_HANDLER);
-			outputPath = settings.getString(Settings.OUTPUT_PATH_TEST);
-		}
 	}
 
 	private void writeFreesiteIndex(ArrayList<Freesite> freesiteList, Page type)
@@ -237,37 +173,13 @@ public class OutputIndex implements AutoCloseable {
 	}
 
 	private void writePage(Page type) throws IOException, TemplateException, SQLException {
-		params.put("title", titles.get(type));
 		params.put("outputType", type);
-
-		HashMap<String, Object> options = new HashMap<>();
-		String fullFilename = settings.resolve(outputPath + filenames.get(type));
-		log.debug("Write {}", fullFilename);
-		try (Writer writer = outputCompress.getWriter(
-				new OutputStreamWriter(new FileOutputStream(fullFilename), settings.getCharset()), options)) {
-			Template template = templateConfig.getTemplate(templateNames.get(type));
-			Environment env = template.createProcessingEnvironment(params, writer);
-			env.setOutputEncoding(settings.getCharset().name());
-			env.process();
-		}
+		writePage(titles.get(type), filenames.get(type), templateNames.get(type));
 	}
 
-	private void copyFile(String filename) throws IOException {
-		String fullSourceFilename = settings.resolve(filename);
-		String fullTargetFilename = settings.resolve(outputPath + filename);
-
-		log.debug("Copy {} to {}", fullSourceFilename, fullTargetFilename);
-		Files.copy(Paths.get(fullSourceFilename), Paths.get(fullTargetFilename), StandardCopyOption.REPLACE_EXISTING);
-	}
-
-	public void writeFreesiteIndex(Boolean isRelease) throws IOException, SQLException, TemplateException {
+	public void writeFreesite(Boolean isRelease) throws IOException, SQLException, TemplateException {
 		log.info("Writing freesite-index");
-
-		setMode(isRelease);
-
-		String fullPath = settings.resolve(outputPath);
-		log.debug("Create folder {}", fullPath);
-		Files.createDirectories(Paths.get(fullPath));
+		super.writeFreesite(isRelease);
 
 		log.info("Loading content");
 		ArrayList<Freesite> freesiteList = storage.getAllFreesite(true);
@@ -292,17 +204,8 @@ public class OutputIndex implements AutoCloseable {
 			}
 		}
 
-		String keyPrefix = "";
-		if (!isRelease) {
-			keyPrefix = "http://" + settings.getString(Settings.HYPHANET_HOST) + ":"
-					+ settings.getInteger(Settings.HYPHANET_PORT_FPROXY);
-		}
-
 		params.put("countTotal", freesiteList.size());
-		params.put("isRelease", isRelease);
 		params.put("countOnline", countOnline);
-		params.put("lastUpdate", DateUtility.getNow());
-		params.put("keyPrefix", keyPrefix);
 
 		writeFreesiteIndex(new ArrayList<Freesite>(freesiteList), Page.ONLINE);
 		writeFreesiteIndex(new ArrayList<Freesite>(freesiteList), Page.ONLINE_IMG);
@@ -320,6 +223,6 @@ public class OutputIndex implements AutoCloseable {
 
 	@Override
 	public void close() throws SQLException {
-		storage.close();
+		super.close();
 	}
 }
