@@ -20,7 +20,9 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStreamWriter;
 import java.io.Writer;
+import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.sql.Connection;
@@ -135,6 +137,7 @@ public class OutputBase implements AutoCloseable {
 		String fullPath = settings.resolve(outputPath);
 		log.debug("Create folder {}", fullPath);
 		Files.createDirectories(Paths.get(fullPath));
+		cleanOutputPath();
 
 		String keyPrefix = "";
 		if (!isRelease) {
@@ -145,6 +148,18 @@ public class OutputBase implements AutoCloseable {
 		params.put("isRelease", isRelease);
 		params.put("lastUpdate", DateUtility.getNow());
 		params.put("keyPrefix", keyPrefix);
+	}
+
+	private void cleanOutputPath() throws IOException {
+		Path path = Paths.get(settings.resolve(outputPath));
+		try (DirectoryStream<Path> files = Files.newDirectoryStream(path)) {
+			for (Path file : files) {
+				if (Files.isRegularFile(file)) {
+					log.debug("Remove file {}", file);
+					Files.delete(file);
+				}
+			}
+		}
 	}
 
 	@Override
