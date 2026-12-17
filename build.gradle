@@ -24,12 +24,12 @@ application {
 }
 
 dependencies {
-	implementation("org.slf4j:slf4j-api:2.0.18")
-	implementation("org.slf4j:jul-to-slf4j:2.0.18")
-	implementation("ch.qos.logback:logback-core:1.6.3")
-	implementation("ch.qos.logback:logback-classic:1.6.3")
-	implementation("org.jsoup:jsoup:1.23.2")
-	implementation("org.xerial:sqlite-jdbc:3.53.4.0")
+	implementation("org.slf4j:slf4j-api:2.0.20")
+	implementation("org.slf4j:jul-to-slf4j:2.0.20")
+	implementation("ch.qos.logback:logback-core:1.6.9")
+	implementation("ch.qos.logback:logback-classic:1.6.9")
+	implementation("org.jsoup:jsoup:1.24.1")
+	implementation("org.xerial:sqlite-jdbc:3.55.0.0")
 	implementation("com.github.Bombe:jFCPlib:61fba007fdb88693d4f1330616083cd1462abbe0")
 	implementation("org.freemarker:freemarker:2.3.35") // Keep version in OutputBase.java up to date: Configuration.VERSION_...
 	implementation("org.apache.commons:commons-text:1.15.0")
